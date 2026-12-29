@@ -26,7 +26,7 @@ jobs:
           channel: 'stable'
 
       - name: Create Android project files
-        run: flutter create . --platforms=android --org com.bayangan.madrese
+        run: flutter create . --platforms=android --org com.bayangan.madrese --project-name madrese
 
       - name: Inject Internet Permission
         run: |
@@ -37,8 +37,8 @@ jobs:
           perms = '<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\"/>\n'
           if 'android.permission.INTERNET' not in c:
               c = c.replace('<application', perms + '    <application', 1)
-              with open(p, 'w') as f:
-                  f.write(c)
+          with open(p, 'w') as f:
+              f.write(c)
           "
 
       - name: Install dependencies
