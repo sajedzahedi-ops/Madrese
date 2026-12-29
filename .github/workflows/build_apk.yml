@@ -22,27 +22,24 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.22.x'
+          flutter-version: '3.24.0'
           channel: 'stable'
-          cache: true
 
-      - name: Create Flutter skeleton
+      - name: Create Android project files
+        run: flutter create . --platforms=android
+
+      - name: Add Permissions to AndroidManifest
         run: |
-          mkdir -p temp_app
-          cd temp_app
-          flutter create --org com.bayangan.madrese --project-name madrese_app .
-          cp -r android ..
-          cd ..
-          rm -rf temp_app
+          sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>' android/app/src/main/AndroidManifest.xml
 
       - name: Install dependencies
         run: flutter pub get
 
       - name: Build APK
-        run: flutter build apk --split-per-abi
+        run: flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: madrese-apk
-          path: build/app/outputs/flutter-apk/*.apk
+          name: app-release
+          path: build/app/outputs/flutter-apk/app-release.apk
