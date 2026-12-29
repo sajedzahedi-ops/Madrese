@@ -28,8 +28,10 @@ jobs:
         run: |
           flutter create --platforms=android . || true
 
-      - name: Get Dependencies
-        run: flutter pub get
+      - name: Upgrade intl & Get Dependencies
+        run: |
+          flutter pub add intl:^0.20.3
+          flutter pub get
 
       - name: Build APK
         run: flutter build apk --split-per-abi
