@@ -26,26 +26,39 @@ jobs:
           channel: 'stable'
 
       - name: Create Android project files
-        run: flutter create . --platforms=android --org com.bayangan.madrese --project-name madrese
+        run: |
+          flutter create --org com.bayangan.madrese temp_app
+          cp -r temp_app/android ./android
+          rm -rf temp_app
 
-      - name: Inject Internet Permission
+      - name: Configure Android Manifest and Gradle
         run: |
           python3 -c "
-          p = 'android/app/src/main/AndroidManifest.xml'
-          with open(p, 'r') as f:
-              c = f.read()
-          perms = '<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\"/>\n'
-          if 'android.permission.INTERNET' not in c:
-              c = c.replace('<application', perms + '    <application', 1)
-          with open(p, 'w') as f:
-              f.write(c)
+          # 1. Add Internet permissions
+          manifest_path = 'android/app/src/main/AndroidManifest.xml'
+          with open(manifest_path, 'r') as f:
+              content = f.read()
+          perms = '    <uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\"/>\n'
+          if 'android.permission.INTERNET' not in content:
+              content = content.replace('<application', perms + '    <application', 1)
+          with open(manifest_path, 'w') as f:
+              f.write(content)
+
+          # 2. Set minSdkVersion to 21
+          gradle_path = 'android/app/build.gradle'
+          with open(gradle_path, 'r') as f:
+              g_content = f.read()
+          g_content = g_content.replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 21')
+          g_content = g_content.replace('minSdkVersion = flutter.minSdkVersion', 'minSdkVersion = 21')
+          with open(gradle_path, 'w') as f:
+              f.write(g_content)
           "
 
       - name: Install dependencies
         run: flutter pub get
 
       - name: Build APK
-        run: flutter build apk --release
+        run: flutter build apk --release --no-tree-shake-icons
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
