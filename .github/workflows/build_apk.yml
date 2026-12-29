@@ -22,43 +22,35 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
+          flutter-version: '3.22.2'
           channel: 'stable'
 
-      - name: Create Android project files
+      - name: Create Android project
         run: |
           flutter create --org com.bayangan.madrese temp_app
           cp -r temp_app/android ./android
           rm -rf temp_app
 
-      - name: Configure Android Manifest and Gradle
+      - name: Inject Internet Permission
         run: |
           python3 -c "
-          # 1. Add Internet permissions
-          manifest_path = 'android/app/src/main/AndroidManifest.xml'
-          with open(manifest_path, 'r') as f:
-              content = f.read()
+          p = 'android/app/src/main/AndroidManifest.xml'
+          with open(p, 'r') as f:
+              c = f.read()
           perms = '    <uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\"/>\n'
-          if 'android.permission.INTERNET' not in content:
-              content = content.replace('<application', perms + '    <application', 1)
-          with open(manifest_path, 'w') as f:
-              f.write(content)
-
-          # 2. Set minSdkVersion to 21
-          gradle_path = 'android/app/build.gradle'
-          with open(gradle_path, 'r') as f:
-              g_content = f.read()
-          g_content = g_content.replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 21')
-          g_content = g_content.replace('minSdkVersion = flutter.minSdkVersion', 'minSdkVersion = 21')
-          with open(gradle_path, 'w') as f:
-              f.write(g_content)
+          if 'android.permission.INTERNET' not in c:
+              c = c.replace('<application', perms + '    <application', 1)
+          with open(p, 'w') as f:
+              f.write(c)
           "
 
       - name: Install dependencies
         run: flutter pub get
 
       - name: Build APK
-        run: flutter build apk --release --no-tree-shake-icons
+        run: flutter build apk --release
+        env:
+          JAVA_HOME: /usr/lib/jvm/zulu-17-amd64
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
