@@ -26,11 +26,20 @@ jobs:
           channel: 'stable'
 
       - name: Create Android project files
-        run: flutter create . --platforms=android
+        run: flutter create . --platforms=android --org com.bayangan.madrese
 
-      - name: Add Permissions to AndroidManifest
+      - name: Inject Internet Permission
         run: |
-          sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>' android/app/src/main/AndroidManifest.xml
+          python3 -c "
+          p = 'android/app/src/main/AndroidManifest.xml'
+          with open(p, 'r') as f:
+              c = f.read()
+          perms = '<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\"/>\n'
+          if 'android.permission.INTERNET' not in c:
+              c = c.replace('<application', perms + '    <application', 1)
+              with open(p, 'w') as f:
+                  f.write(c)
+          "
 
       - name: Install dependencies
         run: flutter pub get
