@@ -1,12 +1,15 @@
-name: Build Android APK
+name: Generate Android Folder and Build APK
 
 on:
   push:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  build:
+  generate_and_build:
     runs-on: ubuntu-latest
 
     steps:
@@ -16,41 +19,45 @@ jobs:
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'zulu'
+          distribution: 'temurin'
           java-version: '17'
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.22.2'
           channel: 'stable'
 
-      - name: Create Android project
+      - name: Generate Android Folder (if not exists)
         run: |
-          flutter create --org com.bayangan.madrese temp_app
-          cp -r temp_app/android ./android
-          rm -rf temp_app
+          if [ ! -d "android" ]; then
+            echo "Creating android folder..."
+            flutter create --org com.bayangan.madrese .
+            
+            # Inject Internet & Storage Permissions
+            python3 -c "
+            p = 'android/app/src/main/AndroidManifest.xml'
+            with open(p, 'r') as f:
+                c = f.read()
+            perms = '    <uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\"/>\n'
+            if 'android.permission.INTERNET' not in c:
+                c = c.replace('<application', perms + '    <application', 1)
+            with open(p, 'w') as f:
+                f.write(c)
+            "
 
-      - name: Inject Internet Permission
-        run: |
-          python3 -c "
-          p = 'android/app/src/main/AndroidManifest.xml'
-          with open(p, 'r') as f:
-              c = f.read()
-          perms = '    <uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\"/>\n'
-          if 'android.permission.INTERNET' not in c:
-              c = c.replace('<application', perms + '    <application', 1)
-          with open(p, 'w') as f:
-              f.write(c)
-          "
+            # Commit android folder directly back to repository
+            git config --global user.name "github-actions[bot]"
+            git config --global user.email "github-actions[bot]@users.noreply.github.com"
+            git add android/ .metadata
+            git commit -m "Auto-generate official android folder with permissions"
+            git push
+          fi
 
       - name: Install dependencies
         run: flutter pub get
 
       - name: Build APK
         run: flutter build apk --release
-        env:
-          JAVA_HOME: /usr/lib/jvm/zulu-17-amd64
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
