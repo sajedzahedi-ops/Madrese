@@ -1,17 +1,13 @@
-name: Generate Android Folder and Build APK
+name: Build Android APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ main, master ]
   workflow_dispatch:
-
-permissions:
-  contents: write
 
 jobs:
   generate_and_build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -19,48 +15,27 @@ jobs:
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: 'zulu'
           java-version: '17'
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          cache: true
 
-      - name: Generate Android Folder (if not exists)
+      - name: Recreate Android Project Folder
         run: |
-          if [ ! -d "android" ]; then
-            echo "Creating android folder..."
-            flutter create --org com.bayangan.madrese .
-            
-            # Inject Internet & Storage Permissions
-            python3 -c "
-            p = 'android/app/src/main/AndroidManifest.xml'
-            with open(p, 'r') as f:
-                c = f.read()
-            perms = '    <uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\"/>\n'
-            if 'android.permission.INTERNET' not in c:
-                c = c.replace('<application', perms + '    <application', 1)
-            with open(p, 'w') as f:
-                f.write(c)
-            "
+          flutter create --platforms=android .
 
-            # Commit android folder directly back to repository
-            git config --global user.name "github-actions[bot]"
-            git config --global user.email "github-actions[bot]@users.noreply.github.com"
-            git add android/ .metadata
-            git commit -m "Auto-generate official android folder with permissions"
-            git push
-          fi
-
-      - name: Install dependencies
+      - name: Get Dependencies
         run: flutter pub get
 
       - name: Build APK
-        run: flutter build apk --release
+        run: flutter build apk --split-per-abi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-release
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: release-apk
+          path: build/app/outputs/flutter-apk/*.apk
