@@ -1,5 +1,5 @@
 name: madrese_app
-description: "School Reports Application for Bayangan"
+description: "سامانه ثبت و مشاهده مستندات مدارس منطقه باینگان"
 publish_to: "none"
 version: 1.0.0+1
 
@@ -9,8 +9,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   supabase_flutter: ^2.5.6
-  cupertino_icons: ^1.0.6
+  image_picker: ^1.1.2
+  intl: ^0.19.0
 
 dev_dependencies:
   flutter_test:
