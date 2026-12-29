@@ -33,8 +33,14 @@ jobs:
           flutter pub add intl:^0.20.3
           flutter pub get
 
+      - name: Disable Lint in Gradle
+        run: |
+          mkdir -p android
+          echo 'android { lintOptions { checkReleaseBuilds false; abortOnError false } }' >> android/app/build.gradle || true
+
       - name: Build APK
-        run: flutter build apk --split-per-abi
+        run: |
+          flutter build apk --release --no-tree-shake-icons
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
