@@ -53,33 +53,99 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
+  bool _isAdminLoggedIn = false;
 
-  final List<Widget> _screens = const [
-    SendReportScreen(),
-    ReportsListScreen(),
-  ];
+  void _onTabTapped(int index) {
+    if (index == 1 && !_isAdminLoggedIn) {
+      _showAdminLoginDialog();
+    } else {
+      setState(() {
+        _currentIndex = index;
+      });
+    }
+  }
+
+  void _showAdminLoginDialog() {
+    final passwordController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('ورود به پنل ارزیابی اداره', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('مشاهده مستندات ارسالی فقط مخصوص مسئولین اداره است.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: passwordController,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'رمز ورود مدیریت',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.lock),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('انصراف'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              // رمز ورود پیش‌فرض: 1403
+              if (passwordController.text.trim() == '1403') {
+                Navigator.pop(context);
+                setState(() {
+                  _isAdminLoggedIn = true;
+                  _currentIndex = 1;
+                });
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('رمز ورود نادرست است!'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.teal, foregroundColor: Colors.white),
+            child: const Text('ورود'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final screens = [
+      const SendReportScreen(),
+      ReportsListScreen(onLogout: () {
+        setState(() {
+          _isAdminLoggedIn = false;
+          _currentIndex = 0;
+        });
+      }),
+    ];
+
     return Scaffold(
-      body: _screens[_currentIndex],
+      body: screens[_currentIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
+        onDestinationSelected: _onTabTapped,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.add_task_outlined),
             selectedIcon: Icon(Icons.add_task),
-            label: 'ثبت گزارش',
+            label: 'ارسال مستندات',
           ),
           NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
-            label: 'مشاهده مستندات',
+            icon: Icon(Icons.admin_panel_settings_outlined),
+            selectedIcon: Icon(Icons.admin_panel_settings),
+            label: 'مدیریت و بایگانی',
           ),
         ],
       ),
@@ -87,7 +153,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 }
 
-// ----------------- صفحه ثبت گزارش -----------------
+// ----------------- صفحه ارسال مستندات -----------------
 class SendReportScreen extends StatefulWidget {
   const SendReportScreen({super.key});
 
@@ -124,7 +190,7 @@ class _SendReportScreenState extends State<SendReportScreen> {
     if (school.isEmpty || activity.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('لطفاً نام مدرسه و نوع فعالیت را وارد کنید.'),
+          content: Text('لطفاً نام مدرسه و عنوان فعالیت را وارد فرمایید.'),
           backgroundColor: Colors.orange,
         ),
       );
@@ -143,7 +209,7 @@ class _SendReportScreenState extends State<SendReportScreen> {
         await supabase.storage.from('reports_images').uploadBinary(
               fileName,
               imageBytes,
-              fileOptions: const FileOptions(contentType: 'image/jpeg'),
+              fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
             );
 
         imageUrl = supabase.storage.from('reports_images').getPublicUrl(fileName);
@@ -160,7 +226,7 @@ class _SendReportScreenState extends State<SendReportScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('گزارش و مستندات با موفقیت ثبت شد.'),
+          content: Text('مستندات با موفقیت ارسال و ثبت گردید.'),
           backgroundColor: Colors.green,
         ),
       );
@@ -175,7 +241,7 @@ class _SendReportScreenState extends State<SendReportScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('خطا در ثبت: $e'),
+          content: Text('خطا در ارسال: $e'),
           backgroundColor: Colors.red,
         ),
       );
@@ -188,7 +254,7 @@ class _SendReportScreenState extends State<SendReportScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ثبت مستندات فعالیت'),
+        title: const Text('سامانه مستندات مدارس باینگان'),
         centerTitle: true,
         backgroundColor: Colors.teal,
         foregroundColor: Colors.white,
@@ -207,7 +273,7 @@ class _SendReportScreenState extends State<SendReportScreen> {
                     TextField(
                       controller: _schoolController,
                       decoration: const InputDecoration(
-                        labelText: 'نام مدرسه یا آموزشگاه',
+                        labelText: 'نام مدرسه / آموزشگاه',
                         prefixIcon: Icon(Icons.school),
                         border: OutlineInputBorder(),
                       ),
@@ -216,7 +282,7 @@ class _SendReportScreenState extends State<SendReportScreen> {
                     TextField(
                       controller: _activityController,
                       decoration: const InputDecoration(
-                        labelText: 'عنوان یا نوع فعالیت (فرهنگی، ورزشی...)',
+                        labelText: 'موضوع فعالیت (فرهنگی، پرورشی، ورزشی...)',
                         prefixIcon: Icon(Icons.category),
                         border: OutlineInputBorder(),
                       ),
@@ -226,7 +292,7 @@ class _SendReportScreenState extends State<SendReportScreen> {
                       controller: _descriptionController,
                       maxLines: 4,
                       decoration: const InputDecoration(
-                        labelText: 'توضیحات و گزارش تکمیلی',
+                        labelText: 'شرح مختصر فعالیت و اقدامات انجام‌شده',
                         alignLabelWithHint: true,
                         prefixIcon: Icon(Icons.description),
                         border: OutlineInputBorder(),
@@ -256,7 +322,7 @@ class _SendReportScreenState extends State<SendReportScreen> {
                       )
                     else
                       Container(
-                        height: 120,
+                        height: 110,
                         width: double.infinity,
                         decoration: BoxDecoration(
                           color: Colors.grey[100],
@@ -266,9 +332,9 @@ class _SendReportScreenState extends State<SendReportScreen> {
                         child: const Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.add_photo_alternate, size: 48, color: Colors.grey),
-                            SizedBox(height: 8),
-                            Text('عکسی انتخاب نشده است', style: TextStyle(color: Colors.grey)),
+                            Icon(Icons.add_photo_alternate, size: 40, color: Colors.grey),
+                            SizedBox(height: 6),
+                            Text('تصویر یا عکس مستندات را الصاق کنید', style: TextStyle(color: Colors.grey, fontSize: 13)),
                           ],
                         ),
                       ),
@@ -276,7 +342,7 @@ class _SendReportScreenState extends State<SendReportScreen> {
                     ElevatedButton.icon(
                       onPressed: _pickImage,
                       icon: const Icon(Icons.photo_library),
-                      label: Text(_selectedImage == null ? 'انتخاب عکس مستندات' : 'تغییر عکس'),
+                      label: Text(_selectedImage == null ? 'انتخاب عکس از گالری' : 'تغییر عکس انتخاب‌شده'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.teal[50],
                         foregroundColor: Colors.teal[800],
@@ -299,7 +365,7 @@ class _SendReportScreenState extends State<SendReportScreen> {
                 ),
                 child: _isLoading
                     ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('ارسال و ثبت نهایی مستندات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    : const Text('ارسال نهایی مستندات به اداره', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ),
           ],
@@ -309,9 +375,10 @@ class _SendReportScreenState extends State<SendReportScreen> {
   }
 }
 
-// ----------------- صفحه مشاهده مستندات -----------------
+// ----------------- صفحه مدیریت و مشاهده مستندات -----------------
 class ReportsListScreen extends StatefulWidget {
-  const ReportsListScreen({super.key});
+  final VoidCallback onLogout;
+  const ReportsListScreen({super.key, required this.onLogout});
 
   @override
   State<ReportsListScreen> createState() => _ReportsListScreenState();
@@ -339,7 +406,7 @@ class _ReportsListScreenState extends State<ReportsListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('مستندات ثبت‌شده مدارس'),
+        title: const Text('بایگانی مستندات اداره'),
         centerTitle: true,
         backgroundColor: Colors.teal,
         foregroundColor: Colors.white,
@@ -348,6 +415,11 @@ class _ReportsListScreenState extends State<ReportsListScreen> {
             icon: const Icon(Icons.refresh),
             onPressed: _refreshReports,
             tooltip: 'تازه‌سازی',
+          ),
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: widget.onLogout,
+            tooltip: 'خروج از پنل مدیریت',
           ),
         ],
       ),
@@ -371,7 +443,7 @@ class _ReportsListScreenState extends State<ReportsListScreen> {
 
           if (reports.isEmpty) {
             return const Center(
-              child: Text('هنوز هیچ مستندی ثبت نشده است.', style: TextStyle(fontSize: 16, color: Colors.grey)),
+              child: Text('هیچ مستندی تاکنون ثبت نشده است.', style: TextStyle(fontSize: 16, color: Colors.grey)),
             );
           }
 
@@ -382,7 +454,7 @@ class _ReportsListScreenState extends State<ReportsListScreen> {
               itemCount: reports.length,
               itemBuilder: (context, index) {
                 final report = reports[index];
-                final schoolName = report['school_name'] ?? 'بدون نام';
+                final schoolName = report['school_name'] ?? 'نامشخص';
                 final activityType = report['activity_type'] ?? '';
                 final description = report['description'] ?? '';
                 final imageUrl = report['image_url'];
@@ -398,13 +470,13 @@ class _ReportsListScreenState extends State<ReportsListScreen> {
                       if (imageUrl != null && imageUrl.toString().isNotEmpty)
                         Image.network(
                           imageUrl,
-                          height: 200,
+                          height: 220,
                           width: double.infinity,
                           fit: BoxFit.cover,
                           loadingBuilder: (context, child, progress) {
                             if (progress == null) return child;
                             return Container(
-                              height: 200,
+                              height: 220,
                               color: Colors.grey[200],
                               child: const Center(child: CircularProgressIndicator()),
                             );
