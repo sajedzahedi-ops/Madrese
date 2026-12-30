@@ -24,19 +24,13 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Create Android Folder if missing
+      - name: Reset and Create Android Folder
         run: |
-          flutter create --platforms=android . || true
+          rm -rf android
+          flutter create --platforms=android .
 
-      - name: Upgrade intl & Get Dependencies
-        run: |
-          flutter pub add intl:^0.20.3
-          flutter pub get
-
-      - name: Disable Lint in Gradle
-        run: |
-          mkdir -p android
-          echo 'android { lintOptions { checkReleaseBuilds false; abortOnError false } }' >> android/app/build.gradle || true
+      - name: Get Dependencies
+        run: flutter pub get
 
       - name: Build APK
         run: |
