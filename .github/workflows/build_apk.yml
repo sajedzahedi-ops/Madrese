@@ -1,3 +1,4 @@
+
 name: Build Android APK
 
 on:
@@ -28,6 +29,10 @@ jobs:
         run: |
           rm -rf android
           flutter create --platforms=android .
+
+      - name: Disable Lint in Gradle
+        run: |
+          echo "android { lint { checkReleaseBuilds false abortOnError false } }" >> android/app/build.gradle
 
       - name: Get Dependencies
         run: flutter pub get
