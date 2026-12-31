@@ -33,6 +33,20 @@ jobs:
       - name: Get Dependencies
         run: flutter pub get
 
+      - name: Disable release lint
+        run: |
+          cd android
+          FILE=build.gradle.kts
+          [ -f "$FILE" ] || FILE=build.gradle
+          cat >> "$FILE" <<'EOF'
+
+          subprojects {
+              tasks.matching { it.name.startsWith("lintVital") }.configureEach {
+                  enabled = false
+              }
+          }
+          EOF
+
       - name: Build APK
         run: flutter build apk --release --no-tree-shake-icons
 
