@@ -47,6 +47,11 @@ jobs:
           }
           EOF
 
+      - name: Add internet permission
+        run: |
+          FILE=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' "$FILE" || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$FILE"
+
       - name: Build APK
         run: flutter build apk --release --no-tree-shake-icons
 
