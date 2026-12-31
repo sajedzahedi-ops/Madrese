@@ -1,7 +1,41 @@
 import 'dart:typed_data';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+// رنگ‌ها: سبز تخته‌سیاه، فیروزه‌ای و زعفرانی
+const kBoard = Color(0xFF14453D);
+const kTurquoise = Color(0xFF0F7C8C);
+const kSaffron = Color(0xFFE8A317);
+const kPaper = Color(0xFFF4F7F6);
+
+const kBucket = 'reports_images';
+const kMaxBytes = 10 * 1024 * 1024;
+
+const Map<String, IconData> kActivities = {
+  'پرورشی و فرهنگی': Icons.palette_outlined,
+  'آموزشی و درسی': Icons.menu_book_outlined,
+  'عمرانی و تجهیزات': Icons.construction_outlined,
+  'ورزشی و سلامت': Icons.sports_volleyball_outlined,
+  'سایر موارد': Icons.more_horiz,
+};
+
+bool isImage(String name) {
+  final n = name.toLowerCase();
+  return ['.jpg', '.jpeg', '.png', '.webp', '.gif'].any(n.endsWith);
+}
+
+void showMessage(BuildContext context, String text, Color color) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(text, textDirection: TextDirection.rtl),
+      backgroundColor: color,
+      behavior: SnackBarBehavior.floating,
+    ),
+  );
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,15 +51,70 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c, width: w),
+        );
     return MaterialApp(
       title: 'مدارس باینگان',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        primarySwatch: Colors.teal,
-        fontFamily: 'Tahoma',
         useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: kTurquoise),
+        scaffoldBackgroundColor: kPaper,
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          enabledBorder: border(const Color(0xFFD5E2DF)),
+          focusedBorder: border(kTurquoise, 2),
+        ),
       ),
+      builder: (context, child) =>
+          Directionality(textDirection: TextDirection.rtl, child: child!),
       home: const MainNavigationScreen(),
+    );
+  }
+}
+
+// سربرگ شبیه تخته‌ی کلاس با لبه‌ی چوبی
+class BoardHeader extends StatelessWidget {
+  const BoardHeader(
+      {super.key, required this.title, required this.subtitle, this.action});
+
+  final String title;
+  final String subtitle;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+          20, MediaQuery.of(context).padding.top + 18, 12, 20),
+      decoration: const BoxDecoration(
+        color: kBoard,
+        border: Border(bottom: BorderSide(color: kSaffron, width: 6)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900)),
+                const SizedBox(height: 4),
+                Text(subtitle,
+                    style: const TextStyle(color: Color(0xFFBFD8D2))),
+              ],
+            ),
+          ),
+          if (action != null) action!,
+        ],
+      ),
     );
   }
 }
@@ -38,62 +127,48 @@ class MainNavigationScreen extends StatefulWidget {
 }
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
-  int _currentIndex = 0;
-  bool _isAdminUnlocked = false;
+  int _index = 0;
+  bool _unlocked = false;
 
-  void _onTabTapped(int index) {
-    if (index == 1 && !_isAdminUnlocked) {
-      _showAdminPasswordDialog();
+  void _onTap(int index) {
+    if (index == 1 && !_unlocked) {
+      _askPassword();
     } else {
-      setState(() {
-        _currentIndex = index;
-      });
+      setState(() => _index = index);
     }
   }
 
-  void _showAdminPasswordDialog() {
-    final passController = TextEditingController();
+  void _askPassword() {
+    final controller = TextEditingController();
     showDialog(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('ورود به پنل مدیریت'),
-          content: TextField(
-            controller: passController,
-            obscureText: true,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'رمز مدیریت را وارد کنید',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('انصراف'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                if (passController.text.trim() == '1403') {
-                  Navigator.pop(ctx);
-                  setState(() {
-                    _isAdminUnlocked = true;
-                    _currentIndex = 1;
-                  });
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('رمز عبور اشتباه است!'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
-                }
-              },
-              child: const Text('ورود'),
-            ),
-          ],
+      builder: (ctx) => AlertDialog(
+        title: const Text('ورود به پنل مدیریت'),
+        content: TextField(
+          controller: controller,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'رمز مدیریت'),
         ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('انصراف')),
+          FilledButton(
+            onPressed: () {
+              if (controller.text.trim() == '1403') {
+                Navigator.pop(ctx);
+                setState(() {
+                  _unlocked = true;
+                  _index = 1;
+                });
+              } else {
+                showMessage(context, 'رمز عبور اشتباه است', Colors.red);
+              }
+            },
+            child: const Text('ورود'),
+          ),
+        ],
       ),
     );
   }
@@ -101,21 +176,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _currentIndex == 0
+      body: _index == 0
           ? const SendReportScreen()
           : const AdminReportsScreen(),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: _onTabTapped,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.send_rounded),
-            label: 'ارسال مستندات',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.admin_panel_settings_rounded),
-            label: 'مدیریت و بایگانی',
-          ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: _onTap,
+        destinations: const [
+          NavigationDestination(
+              icon: Icon(Icons.send_outlined), label: 'ارسال مستندات'),
+          NavigationDestination(
+              icon: Icon(Icons.folder_outlined), label: 'مدیریت و بایگانی'),
         ],
       ),
     );
@@ -130,179 +201,196 @@ class SendReportScreen extends StatefulWidget {
 }
 
 class _SendReportScreenState extends State<SendReportScreen> {
-  final _schoolController = TextEditingController();
-  final _descController = TextEditingController();
-  String _selectedActivity = 'پرورشی و فرهنگی';
-  Uint8List? _imageBytes;
-  String? _imageExtension;
-  bool _isLoading = false;
+  final _school = TextEditingController();
+  final _desc = TextEditingController();
+  String _activity = kActivities.keys.first;
+  Uint8List? _bytes;
+  String? _fileName;
+  bool _loading = false;
 
-  final List<String> _activities = [
-    'پرورشی و فرهنگی',
-    'آموزشی و درسی',
-    'عمرانی و تجهیزات',
-    'ورزشی و سلامت',
-    'سایر موارد',
-  ];
-
-  Future<void> _pickImage() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 70,
-    );
-    if (picked != null) {
-      final bytes = await picked.readAsBytes();
-      final ext = picked.name.split('.').last;
-      setState(() {
-        _imageBytes = bytes;
-        _imageExtension = ext;
-      });
+  Future<void> _attach(XFile? file) async {
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    if (bytes.length > kMaxBytes) {
+      showMessage(context, 'حجم فایل باید کمتر از ۱۰ مگابایت باشد',
+          Colors.orange);
+      return;
     }
+    setState(() {
+      _bytes = bytes;
+      _fileName = file.name;
+    });
   }
 
-  Future<void> _submitReport() async {
-    final school = _schoolController.text.trim();
-    final desc = _descController.text.trim();
+  Future<void> _pickImage(ImageSource source) async {
+    await _attach(
+        await ImagePicker().pickImage(source: source, imageQuality: 70));
+  }
 
+  Future<void> _pickFile() async => _attach(await openFile());
+
+  Future<void> _submit() async {
+    final school = _school.text.trim();
+    final desc = _desc.text.trim();
     if (school.isEmpty || desc.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('لطفاً نام مدرسه و شرح فعالیت را بنویسید.'),
-          backgroundColor: Colors.orange,
-        ),
-      );
+      showMessage(
+          context, 'نام مدرسه و شرح فعالیت را بنویسید', Colors.orange);
       return;
     }
 
-    setState(() => _isLoading = true);
-
+    setState(() => _loading = true);
     try {
-      String? imageUrl;
-
-      if (_imageBytes != null) {
-        final fileName = '${DateTime.now().millisecondsSinceEpoch}.${_imageExtension ?? "jpg"}';
-        await Supabase.instance.client.storage
-            .from('reports_images')
-            .uploadBinary(
-              fileName,
-              _imageBytes!,
-              fileOptions: const FileOptions(upsert: true),
-            );
-
-        imageUrl = Supabase.instance.client.storage
-            .from('reports_images')
-            .getPublicUrl(fileName);
+      final client = Supabase.instance.client;
+      String? url;
+      if (_bytes != null) {
+        final ext = _fileName!.contains('.')
+            ? _fileName!.split('.').last.toLowerCase()
+            : 'bin';
+        final path = '${DateTime.now().millisecondsSinceEpoch}.$ext';
+        await client.storage.from(kBucket).uploadBinary(path, _bytes!);
+        url = client.storage.from(kBucket).getPublicUrl(path);
       }
 
-      await Supabase.instance.client.from('reports').insert({
+      await client.from('reports').insert({
         'school_name': school,
-        'activity_type': _selectedActivity,
+        'activity_type': _activity,
         'description': desc,
-        'image_url': imageUrl,
+        'image_url': url,
       });
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('مستندات با موفقیت ثبت و ارسال شد.'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        _schoolController.clear();
-        _descController.clear();
-        setState(() {
-          _imageBytes = null;
-          _imageExtension = null;
-        });
-      }
+      if (!mounted) return;
+      showMessage(context, 'مستندات ارسال شد', Colors.green);
+      _school.clear();
+      _desc.clear();
+      setState(() {
+        _bytes = null;
+        _fileName = null;
+      });
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('خطا در ارسال: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 5),
-          ),
-        );
-      }
+      if (mounted) showMessage(context, 'خطا در ارسال: $e', Colors.red);
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Widget _pickButton(IconData icon, String label, VoidCallback onTap) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: OutlinedButton(
+          onPressed: onTap,
+          style: OutlinedButton.styleFrom(
+            backgroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14)),
+          ),
+          child: Column(children: [
+            Icon(icon, size: 28),
+            const SizedBox(height: 6),
+            Text(label),
+          ]),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('سامانه مستندات مدارس باینگان'),
-          centerTitle: true,
+    return Column(
+      children: [
+        const BoardHeader(
+          title: 'مدارس باینگان',
+          subtitle: 'سامانه‌ی ثبت مستندات فعالیت مدرسه',
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
             children: [
               TextField(
-                controller: _schoolController,
+                controller: _school,
                 decoration: const InputDecoration(
-                  labelText: 'نام مدرسه',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.school),
-                ),
+                    labelText: 'نام مدرسه',
+                    prefixIcon: Icon(Icons.school_outlined)),
               ),
               const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                value: _selectedActivity,
-                decoration: const InputDecoration(
-                  labelText: 'نوع فعالیت',
-                  border: OutlineInputBorder(),
-                ),
-                items: _activities
-                    .map((item) => DropdownMenuItem(value: item, child: Text(item)))
-                    .toList(),
-                onChanged: (val) => setState(() => _selectedActivity = val!),
+              const Text('نوع فعالیت',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final a in kActivities.entries)
+                    ChoiceChip(
+                      avatar: Icon(a.value, size: 18),
+                      label: Text(a.key),
+                      showCheckmark: false,
+                      selected: _activity == a.key,
+                      selectedColor: kSaffron,
+                      onSelected: (_) => setState(() => _activity = a.key),
+                    ),
+                ],
               ),
               const SizedBox(height: 16),
               TextField(
-                controller: _descController,
+                controller: _desc,
                 maxLines: 4,
                 decoration: const InputDecoration(
-                  labelText: 'شرح مختصر فعالیت یا گزارش',
-                  border: OutlineInputBorder(),
-                ),
+                    labelText: 'شرح فعالیت', alignLabelWithHint: true),
               ),
               const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: _pickImage,
-                icon: const Icon(Icons.add_photo_alternate),
-                label: Text(
-                  _imageBytes == null ? 'انتخاب عکس مستندات' : 'عکس انتخاب شد (تغییر عکس)',
-                ),
-              ),
-              if (_imageBytes != null) ...[
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.memory(_imageBytes!, height: 160, fit: BoxFit.cover),
+              Row(children: [
+                _pickButton(Icons.photo_camera_outlined, 'دوربین',
+                    () => _pickImage(ImageSource.camera)),
+                _pickButton(Icons.image_outlined, 'گالری',
+                    () => _pickImage(ImageSource.gallery)),
+                _pickButton(Icons.attach_file, 'فایل', _pickFile),
+              ]),
+              if (_bytes != null) ...[
+                const SizedBox(height: 12),
+                if (isImage(_fileName!))
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.memory(_bytes!,
+                        height: 180, fit: BoxFit.cover),
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.check_circle, color: kTurquoise),
+                  title: Text(_fileName!,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() {
+                      _bytes = null;
+                      _fileName = null;
+                    }),
+                  ),
                 ),
               ],
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: _isLoading ? null : _submitReport,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: _loading ? null : _submit,
+                style: FilledButton.styleFrom(
+                  backgroundColor: kBoard,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
                 ),
-                child: _isLoading
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('ثبت و ارسال به اداره', style: TextStyle(fontSize: 16)),
+                icon: _loading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.send),
+                label: Text(_loading ? 'در حال ارسال' : 'ارسال مستندات',
+                    style: const TextStyle(fontSize: 16)),
               ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -315,89 +403,181 @@ class AdminReportsScreen extends StatefulWidget {
 }
 
 class _AdminReportsScreenState extends State<AdminReportsScreen> {
-  late final Future<List<Map<String, dynamic>>> _reportsFuture;
+  late Future<List<Map<String, dynamic>>> _future;
+  String _query = '';
+  String? _filter;
 
   @override
   void initState() {
     super.initState();
-    _reportsFuture = _fetchReports();
+    _future = _fetch();
   }
 
-  Future<List<Map<String, dynamic>>> _fetchReports() async {
-    final response = await Supabase.instance.client
+  Future<List<Map<String, dynamic>>> _fetch() async {
+    final data = await Supabase.instance.client
         .from('reports')
         .select()
         .order('created_at', ascending: false);
-    return List<Map<String, dynamic>>.from(response);
+    return List<Map<String, dynamic>>.from(data);
+  }
+
+  Future<void> _refresh() async {
+    final next = _fetch();
+    setState(() {
+      _future = next;
+    });
+    await next;
+  }
+
+  Future<void> _open(String url) async {
+    final ok = await launchUrl(Uri.parse(url),
+        mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      showMessage(context, 'فایل باز نشد', Colors.red);
+    }
+  }
+
+  Widget _attachment(String url) {
+    if (isImage(url)) {
+      return GestureDetector(
+        onTap: () => showDialog(
+          context: context,
+          builder: (_) => Dialog(
+            insetPadding: const EdgeInsets.all(8),
+            child: InteractiveViewer(child: Image.network(url)),
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.network(
+            url,
+            height: 190,
+            width: double.infinity,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const Text('عکس بارگذاری نشد'),
+          ),
+        ),
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed: () => _open(url),
+      icon: const Icon(Icons.description_outlined),
+      label: Text('باز کردن فایل ${url.split('.').last.toUpperCase()}'),
+    );
+  }
+
+  Widget _card(Map<String, dynamic> r) {
+    final url = (r['image_url'] ?? '') as String;
+    final date =
+        DateTime.tryParse('${r['created_at']}')?.toLocal().toString() ?? '';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFD5E2DF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(kActivities[r['activity_type']] ?? Icons.more_horiz,
+                color: kTurquoise),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(r['school_name'] ?? 'نامشخص',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 17)),
+            ),
+          ]),
+          const SizedBox(height: 4),
+          Text(r['activity_type'] ?? '',
+              style: const TextStyle(color: kTurquoise)),
+          if (date.length >= 16)
+            Text(date.substring(0, 16),
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(color: Colors.grey, fontSize: 12)),
+          const SizedBox(height: 8),
+          Text(r['description'] ?? ''),
+          if (url.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _attachment(url),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('بایگانی و مستندات دریافتی'),
-          centerTitle: true,
+    return Column(
+      children: [
+        BoardHeader(
+          title: 'بایگانی مستندات',
+          subtitle: 'گزارش‌های دریافتی از مدارس',
+          action: IconButton(
+            onPressed: () => _refresh(),
+            icon: const Icon(Icons.refresh, color: Colors.white),
+          ),
         ),
-        body: FutureBuilder<List<Map<String, dynamic>>>(
-          future: _reportsFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError) {
-              return Center(child: Text('خطا در دریافت اطلاعات: ${snapshot.error}'));
-            }
-            final reports = snapshot.data ?? [];
-            if (reports.isEmpty) {
-              return const Center(child: Text('هیچ گزارشی تا کنون ثبت نشده است.'));
-            }
-            return ListView.separated(
-              padding: const EdgeInsets.all(12),
-              itemCount: reports.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final r = reports[index];
-                return Card(
-                  elevation: 2,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          r['school_name'] ?? 'نامشخص',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'موضوع: ${r['activity_type'] ?? ''}',
-                          style: const TextStyle(color: Colors.teal),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(r['description'] ?? ''),
-                        if (r['image_url'] != null && (r['image_url'] as String).isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.network(
-                              r['image_url'],
-                              height: 180,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        ],
-                      ],
+        Expanded(
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return Center(
+                    child: Text('خطا در دریافت اطلاعات: ${snapshot.error}'));
+              }
+              final all = snapshot.data ?? [];
+              final shown = all
+                  .where((r) =>
+                      (_filter == null || r['activity_type'] == _filter) &&
+                      '${r['school_name']} ${r['description']}'
+                          .contains(_query))
+                  .toList();
+              return RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: const EdgeInsets.all(12),
+                  children: [
+                    TextFormField(
+                      initialValue: _query,
+                      onChanged: (v) => setState(() => _query = v.trim()),
+                      decoration: const InputDecoration(
+                          hintText: 'جستجوی مدرسه یا متن گزارش',
+                          prefixIcon: Icon(Icons.search)),
                     ),
-                  ),
-                );
-              },
-            );
-          },
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, children: [
+                      for (final a in kActivities.keys)
+                        FilterChip(
+                          label: Text(a),
+                          selected: _filter == a,
+                          onSelected: (on) =>
+                              setState(() => _filter = on ? a : null),
+                        ),
+                    ]),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Text('${shown.length} گزارش از ${all.length}'),
+                    ),
+                    if (shown.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(child: Text('گزارشی پیدا نشد')),
+                      ),
+                    for (final r in shown) _card(r),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
-      ),
+      ],
     );
   }
 }
