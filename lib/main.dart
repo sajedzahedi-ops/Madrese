@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_file_downloader/flutter_file_downloader.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -437,32 +438,62 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
     }
   }
 
+  void _download(String url) {
+    showMessage(context, 'دانلود شروع شد', kTurquoise);
+    FileDownloader.downloadFile(
+      url: url,
+      name: url.split('/').last,
+      onDownloadCompleted: (_) {
+        if (mounted) {
+          showMessage(context, 'در پوشه Downloads ذخیره شد', Colors.green);
+        }
+      },
+      onDownloadError: (error) {
+        if (mounted) {
+          showMessage(context, 'خطا در دانلود: $error', Colors.red);
+        }
+      },
+    );
+  }
+
   Widget _attachment(String url) {
-    if (isImage(url)) {
-      return GestureDetector(
-        onTap: () => showDialog(
-          context: context,
-          builder: (_) => Dialog(
-            insetPadding: const EdgeInsets.all(8),
-            child: InteractiveViewer(child: Image.network(url)),
+    final image = isImage(url);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (image)
+          GestureDetector(
+            onTap: () => showDialog(
+              context: context,
+              builder: (_) => Dialog(
+                insetPadding: const EdgeInsets.all(8),
+                child: InteractiveViewer(child: Image.network(url)),
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(
+                url,
+                height: 190,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const Text('عکس بارگذاری نشد'),
+              ),
+            ),
+          )
+        else
+          OutlinedButton.icon(
+            onPressed: () => _open(url),
+            icon: const Icon(Icons.description_outlined),
+            label:
+                Text('باز کردن فایل ${url.split('.').last.toUpperCase()}'),
           ),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: () => _download(url),
+          icon: const Icon(Icons.download),
+          label: Text(image ? 'دانلود عکس' : 'دانلود فایل'),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Image.network(
-            url,
-            height: 190,
-            width: double.infinity,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const Text('عکس بارگذاری نشد'),
-          ),
-        ),
-      );
-    }
-    return OutlinedButton.icon(
-      onPressed: () => _open(url),
-      icon: const Icon(Icons.description_outlined),
-      label: Text('باز کردن فایل ${url.split('.').last.toUpperCase()}'),
+      ],
     );
   }
 
