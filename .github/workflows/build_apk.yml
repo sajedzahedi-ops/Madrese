@@ -31,7 +31,7 @@ jobs:
         run: flutter create --platforms=android --org com.sajedzahedi .
 
       - name: Add packages
-        run: flutter pub add file_selector url_launcher
+        run: flutter pub add file_selector url_launcher flutter_file_downloader
 
       - name: Get Dependencies
         run: flutter pub get
